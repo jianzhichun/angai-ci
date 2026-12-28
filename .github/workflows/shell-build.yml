@@ -61,6 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { repository: "${{ vars.SOURCE_REPO || format('{0}/product-shell', github.repository_owner) }}", ssh-key: "${{ secrets.SOURCE_KEY }}", persist-credentials: false, ref: "${{ inputs.ref }}" }
+      - run: cargo test --release --locked watchdog
       - run: cargo build --release --locked
       - shell: bash
         run: cp target/release/product-shell.exe product-shell-win-x64.exe && sha256sum product-shell-win-x64.exe
