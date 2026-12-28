@@ -3,7 +3,8 @@
   "jianzhichun/pdfz-pdfcraft"
  ],
  "refused": [
-  "jianzhichun/fieldz-native-private"
+  "jianzhichun/fieldz-native-private",
+  "jianzhichun/vectorz-vectorcraft"
  ],
  "sealed": {
   "jianzhichun/designz-render-server": {
