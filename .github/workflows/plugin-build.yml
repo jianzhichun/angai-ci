@@ -485,6 +485,10 @@ jobs:
           # no secret is in this step's environment (the deploy key lived in the checkout step only); Windows keeps its system variables
           if [ "$RUNNER_OS" = Windows ]; then run=(env CI_RAN="$RUNNER_TEMP/ci-ran" PYTHONUTF8=1 PYTHONIOENCODING=utf-8 TARGET="$target" CI_PROFILE="$CI_PROFILE" CARGO_NET_GIT_FETCH_WITH_CLI=true)
           else run=(env -i CI_RAN="$tmp/ci-ran" PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PATH="$PATH" HOME="$HOME" TMPDIR="$tmp" TARGET="$target" CI_PROFILE="$CI_PROFILE" CARGO_NET_GIT_FETCH_WITH_CLI=true ${RUSTUP_TOOLCHAIN:+RUSTUP_TOOLCHAIN="$RUSTUP_TOOLCHAIN"}); fi
+          # One job-local copy of the dependency graph. Windows native programs need C:/, not /c/.
+          meta="$tmp/ci-cargo-metadata.json"
+          if [ "$RUNNER_OS" = Windows ]; then meta=$(cygpath -m "$meta"); fi
+          run+=(CI_CARGO_METADATA="$meta")
           if ! "${run[@]}" "$shell" ci/build.sh </dev/null >>"$log" 2>&1; then
             # Emit only a fixed classification, never lines from a private build.
             # ci/build.sh may name the stage it failed in: a line `ci-fail: <word>` (lowercase letters, digits, dashes; at most 40), nothing else of it is shown
@@ -516,8 +520,11 @@ jobs:
           if printf '%s' "$root" | grep -q '\.\.'; then exit 1; fi
           test -f "$root/Cargo.lock"
           py=$(command -v python3 || command -v python)
-          (cd "$root" && cargo metadata --format-version 1 --locked) > "$RUNNER_TEMP/meta.json"
-          "$py" -I "$CHECKS/licenses_rust.py" "$RUNNER_TEMP/meta.json" ci/out/THIRD-PARTY-LICENSES.json
+          meta="$RUNNER_TEMP/ci-cargo-metadata.json"
+          if ! { [ -s "$meta" ] && [ ! -L "$meta" ] && "$py" -I "$CHECKS/licenses_rust.py" "$meta" ci/out/THIRD-PARTY-LICENSES.json; }; then
+            (cd "$root" && cargo metadata --format-version 1 --locked) > "$RUNNER_TEMP/meta.json"
+            "$py" -I "$CHECKS/licenses_rust.py" "$RUNNER_TEMP/meta.json" ci/out/THIRD-PARTY-LICENSES.json
+          fi
       - name: What it was built on, and whether it was started there (a Mac build; written into the delivery)
         if: steps.v.outputs.test == '' && runner.os == 'macOS'
         env: { RUNNER_LABEL: "${{ matrix.runner }}" }
