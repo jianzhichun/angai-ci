@@ -427,9 +427,10 @@ jobs:
         run: echo "CHECKS=$PWD/ci-kit/.github/checks" >> "$GITHUB_ENV"
       - name: Restore approved public Rust seed
         id: public_seed
-        if: steps.v.outputs.name == 'solidz' && steps.v.outputs.test == '' && github.ref == 'refs/heads/main'
+        if: (steps.v.outputs.name == 'solidz' || steps.v.outputs.name == 'fieldz') && steps.v.outputs.test == '' && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
+          SEED_PRODUCT: ${{ steps.v.outputs.name }}
           SEED_RUNNER: ${{ matrix.runner }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -I "$CHECKS/public_seed.py" restore
@@ -504,6 +505,7 @@ jobs:
             seed=(RUSTC_WRAPPER="$wrapper" SCCACHE_DIR="$cache" SCCACHE_LOCAL_RW_MODE=READ_ONLY SCCACHE_IGNORE_SERVER_IO_ERROR=1)
             if "${run[@]}" "${seed[@]}" "$wrapper" --start-server >>"$log" 2>&1; then
               run+=("${seed[@]}")
+              check_hits=1
             else
               echo "Public cache unavailable; using normal compilation"
             fi
@@ -525,6 +527,12 @@ jobs:
             else echo "Build failed"
             fi
             exit 1
+          fi
+          if [ "${check_hits:-}" = 1 ]; then
+            # Nothing from the private compiler log or cache keys is printed.
+            if "${run[@]}" "$wrapper" --show-stats 2>>"$log" | grep -Eq '^Cache hits[[:space:]]+[1-9][0-9]*[[:space:]]*$'; then
+              echo 'Public Rust seed hit'
+            fi
           fi
       - name: List the dependency licenses without publishing build diagnostics
         if: steps.v.outputs.test == '' && steps.v.outputs.kind == 'rust'
